@@ -24,19 +24,12 @@ from elements.logger import Logger
 import json
 import argparse
 from signal import pause
-from datetime import datetime
 import threading
-import os
-import os.path
-import subprocess
 from elements.advanced_elements import AdvancedButton
-from elements.advanced_elements import MasterButton
-from elements.advanced_elements import AdvancedLed
 from elements.advanced_elements import AdvancedMotor
 from elements.automatic_door import AutomaticControl
 from elements.email_sender import EmailSender
 from elements.http_server import ApiHttpServer
-from elements.http_server import CommandRequestHandler
 from elements.watchdog import WatchDog
 
 RASPBERRY = True
@@ -56,6 +49,12 @@ def toggle_door():
             if not motor.open_door():
                 return motor.close_door()
         return True
+    return False
+
+
+def stop_door():
+    if motor:
+        return motor.stop()
     return False
 
 
@@ -94,23 +93,6 @@ def other_action():
     logger.debug("other action")
 
 
-def start_http_server():
-    global http_server
-
-    if not http_server:
-        # activate Http server if Wifi stay activated
-        http_server = ApiHttpServer(server_address, CommandRequestHandler, (open_door, close_door, force_open_door(),
-                                                                            force_close_door()))
-
-
-def stop_http_server():
-    global http_server
-
-    if http_server:
-        http_server.stop_server()
-        http_server = None
-
-
 def read_config_file(file):
     with open(file, 'r') as f:
         line = f.read()
@@ -120,7 +102,7 @@ def read_config_file(file):
 default_config_file = "chicken.json"
 wifi_timeout = 20
 configuration = None
-server_address = ('', 54321)
+server_port = 54321
 http_server = None
 
 if __name__ == "__main__":
@@ -139,10 +121,7 @@ if __name__ == "__main__":
         print("can't find configuration file, or bad content, try option -h !")
         exit(1)
 
-    try:
-        server_address = ('', configuration['http_port'])
-    except KeyError:
-        server_address = ('', 54321)
+    server_port = configuration.get('http_port', 54321)
 
     if parameters.debug:
         configuration['log_level'] = 'debug'
@@ -174,23 +153,10 @@ if __name__ == "__main__":
     door_closed = None
     door_opened = None
 
-    # the button to manage the motor
-    try:
-        if configuration['motor_button_gpio']:
-            motor_button = AdvancedButton(configuration['motor_button_gpio'], toggle_door, stop_door)
-            logger.info("motor button activated")
-    except KeyError:
-        pass
-
     # the motor
-    try:
-        open_timeout = configuration['open_timeout']
-    except KeyError:
-        open_timeout = 20
-    try:
-        close_timeout = configuration['close_timeout']
-    except KeyError:
-        close_timeout = 20
+    open_timeout = configuration.get('open_timeout', 20)
+    close_timeout = configuration.get('close_timeout', 20)
+
     try:
         motor = AdvancedMotor(forward=configuration['motor_forward_gpio'],
                               backward=configuration['motor_backward_gpio'], 
@@ -199,6 +165,14 @@ if __name__ == "__main__":
     except KeyError:
         logger.error("Need at least motor GPIO")
         exit(1)
+
+    # the button to manage the motor
+    try:
+        if configuration['motor_button_gpio'] and motor:
+            motor_button = AdvancedButton(configuration['motor_button_gpio'], toggle_door, stop_door)
+            logger.info("motor button activated")
+    except KeyError:
+        pass
 
     # the close door sensor
     try:
@@ -216,18 +190,11 @@ if __name__ == "__main__":
     except KeyError:
         pass
 
-    # fake ephemeris, simulate ephemeris each milliseconds if set in configuration file
-    try:
-        if configuration['fake_ephemeris']:
-            fake_ephemeris = configuration['fake_ephemeris']
-    except KeyError:
-        fake_ephemeris = None
-
     # prepare email sender if configuration is done. It will be used each time wifi is activated
     # if there is log to send
     email = EmailSender(configuration, logger)
 
-    control = AutomaticControl(configuration, motor, fake_ephemeris)
+    control = AutomaticControl(configuration, motor)
     control.automatic_control()
 
     '''
@@ -236,15 +203,13 @@ if __name__ == "__main__":
         httpd = server_class(server_address, handler_class, token=token)
     '''
     try:
-        http_server = ApiHttpServer(server_address, CommandRequestHandler, (configuration['http_token'], open_door, close_door,
-                                                                           force_open_door(), force_close_door()))
+        http_server = ApiHttpServer(server_port, configuration['http_token'], open_door, close_door,
+                                                                           force_open_door, force_close_door, stop_door)
+        http_server.start()
     except KeyError:
         logger.error('No http_token, so no http server !')
 
-    try:
-        watch_time = configuration['watch_dog']
-    except KeyError:
-        watch_time = 300
+    watch_time = configuration.get('watch_dog', 300)
     watchdog = WatchDog(watch_time, email)
 
     try:
@@ -254,7 +219,9 @@ if __name__ == "__main__":
             app.show_ui()
     except (KeyboardInterrupt, SystemExit):
         watchdog.stop()
+        control.stop()
         for thread in threading.enumerate():
             logger.debug(thread.name)
 
-        control.timer.cancel()
+        if http_server:
+            http_server.stop()

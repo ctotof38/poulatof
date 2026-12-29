@@ -51,7 +51,7 @@ class EmailSender:
 
         # send message after 10 seconds, to be sure DNS is up
         body = self.__make_log()
-        timer = threading.Timer(10, self.__send__, args=(body))
+        timer = threading.Timer(10, self.__send__, args=(body,))
         timer.start()
 
     def __send__(self, body=None, subject='report'):
@@ -74,12 +74,22 @@ class EmailSender:
             msg.attach(MIMEText(body, "plain"))
 
             text = msg.as_string()
-            server = smtplib.SMTP("smtp.gmail.com", 587)
-            server.starttls()
-            server.login(msg["From"], password)
 
-            server.sendmail(msg["From"], msg["To"], text)
-            server.quit()
+            server = None
+            try:
+                server = smtplib.SMTP("smtp.gmail.com", 587)
+                server.starttls()
+                server.login(msg["From"], password)
+                server.sendmail(msg["From"], msg["To"], text)
+            except smtplib.SMTPAuthenticationError:
+                mail_logger.error("Erreur d'authentification SMTP")
+            except smtplib.SMTPException as e:
+                mail_logger.error(f"Erreur SMTP: {e}")
+            except Exception as e:
+                mail_logger.error(f"Erreur lors de l'envoi de l'email: {e}")
+            finally:
+                if server:
+                    server.quit()
 
     def __make_log(self):
         body = self.logger.get_current_log()

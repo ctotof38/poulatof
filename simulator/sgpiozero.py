@@ -155,7 +155,8 @@ class MotorRunning (threading.Thread):
 
     def stop(self):
         self.active = False
-        self.join(2)
+        if threading.current_thread() != self:
+            self.join(2)
         elements = self.canvas.find_withtag("motor")
         for element in elements:
             self.canvas.itemconfig(element, fill="white")
@@ -194,7 +195,7 @@ class GpioUi(tk.Tk):
 
     def add_motor(self, motor):
         self.instance.motor = motor
-        canvas = tk.Canvas(self.instance.frame, width=80, heigh=50, borderwidth=0, highlightthickness=0)
+        canvas = tk.Canvas(self.instance.frame, width=80, height=50, borderwidth=0, highlightthickness=0)
         # set tag to arc to simulate motor
         create_arc(canvas, 25, 25, 20, start=0, end=45, fill="white", tags="motor")
         create_arc(canvas, 25, 25, 20, start=45, end=90, fill="white", tags="motor")
@@ -212,7 +213,7 @@ class GpioUi(tk.Tk):
         return canvas
 
     def add_led(self, led):
-        canvas = tk.Canvas(self.instance.frame, width=30, heigh=30, borderwidth=0, highlightthickness=0)
+        canvas = tk.Canvas(self.instance.frame, width=30, height=30, borderwidth=0, highlightthickness=0)
         circle = create_circle(canvas, 13, 13, 10, outline="black", width=2)
         canvas.itemconfig(circle, fill="grey")
         canvas.pack()

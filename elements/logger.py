@@ -56,9 +56,19 @@ class Logger:
     # and rollover the file
     def get_current_log(self):
         if self.handler:
-            with open(self.configuration['log_file'], 'r') as file:
-                data = file.readlines()
-            self.handler.doRollover()
-            return data
-
+            try:
+                with open(self.configuration['log_file'], 'r') as file:
+                    data = file.readlines()
+                self.handler.doRollover()
+                return data
+            except (IOError, OSError) as e:
+                self.logger.error(f"Impossible de lire le fichier de log: {e}")
         return None
+        
+        # if self.handler:
+        #     with open(self.configuration['log_file'], 'r') as file:
+        #         data = file.readlines()
+        #     self.handler.doRollover()
+        #     return data
+
+        # return None

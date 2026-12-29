@@ -40,20 +40,23 @@ class TemperatureMonitor:
                 self.last_temperature = current_temp
                 result = {"message": f"Température critique atteinte: {current_temp}°C", "subject": "ERROR temperature"}
                 return result
+            self.last_temperature = current_temp
             return None
         elif current_temp >= self.threshold_alert:
             if current_temp >= (self.last_temperature + self.delta) or self.last_temperature >= self.threshold_critical:
                 self.last_temperature = current_temp
                 result = {"message": f"Température élevée: {current_temp}°C", "subject": "ALERT temperature"}
                 return result
+            self.last_temperature = current_temp
             return None
         elif current_temp >= self.threshold_warning:
             if current_temp >= (self.last_temperature + self.delta) or self.last_temperature >= self.threshold_alert:
                 self.last_temperature = current_temp
                 result = {"message": f"Température chaude: {current_temp}°C", "subject": "WARNING temperature"}
                 return result
+            self.last_temperature = current_temp
             return None
-        # TODO if temp = 51.99, then warning appears only after 53.99 and not 52
+        # if temp = 51.99, then warning appears only after 53.99 and not 52
         self.last_temperature = current_temp
         return None
 
@@ -63,6 +66,7 @@ class WatchDog:
         self.running = True
         self.delay = delay
         self.email = email
+        self.timer = None
         self.monitor = TemperatureMonitor(CRITICAL_TEMPERATURE, ALERT_TEMPERATURE, WARNING_TEMPERATURE)
         logger.debug(f"start watchdog, delay: {self.delay} seconds")
         self.send()
@@ -74,22 +78,26 @@ class WatchDog:
         try:
             self.__check_temperature()
         except Exception as e:
-            logger.error("Error to check temperature: ", e)
+            logger.error(f"Error to check temperature: {e}")
 
         if self.running:
             # send signal each <delay> seconds
-            timer = threading.Timer(self.delay, self.send)
+            self.timer = threading.Timer(self.delay, self.send)
             logger.debug(f"next watchdog in {self.delay} seconds")
-            timer.start()
+            self.timer.start()
 
     def stop(self):
         self.running = False
+        if self.timer:
+            self.timer.cancel()
 
     def __check_temperature(self):
         """check temperature and send email according to its level
         """
         temperature = get_cpu_temperature_sysfile(logger)
-        message = self.monitor.check_temperature(temperature)
-        if message:
-            self.email.send_message(f"{message['message']}", f"{message['subject']}")
-        logger.debug(f"temperature: {temperature}")
+        if temperature is not None:
+            message = self.monitor.check_temperature(temperature)
+            if message and self.email is not None:
+                self.email.send_message(f"{message['message']}", f"{message['subject']}")
+            logger.debug(f"temperature: {temperature}")
+        # Add a message to be sent if the temperature cannot be read more than x times in a row

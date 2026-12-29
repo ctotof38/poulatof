@@ -296,7 +296,7 @@ class AdvancedMotor:
             self.close_sensor.when_pressed = self.close_sensor_pressed
             self.close_sensor.when_released = self.close_sensor_released
         else:
-            self.close_sensor = CheckButton(gpio, "close")
+            self.close_sensor = CheckButton(gpio, name="close")
             self.close_sensor.when_pressed = self.close_sensor_pressed
 
     def set_open_sensor(self, gpio):
@@ -306,7 +306,7 @@ class AdvancedMotor:
             self.open_sensor.when_pressed = self.open_sensor_pressed
             self.open_sensor.when_released = self.open_sensor_released
         else:
-            self.open_sensor = CheckButton(gpio, "open")
+            self.open_sensor = CheckButton(gpio, name="open")
             self.open_sensor.when_pressed = self.open_sensor_pressed
 
 
@@ -339,3 +339,4 @@ class LedBlinking (threading.Thread):
         except RuntimeError:
             # thread already stopped
             pass
+        self.led.off()

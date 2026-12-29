@@ -81,3 +81,4 @@ if __name__ == "__main__":
         data = file.readlines()
         result = format_data(data, False)
         print(result)
+

@@ -4,7 +4,7 @@ import argparse
 import json
 from elements.logger import Logger
 from elements.email_sender import EmailSender
-
+from elements.watchdog import get_cpu_temperature_sysfile
 
 def read_config_file(file):
     with open(file, 'r') as f:
@@ -17,18 +17,18 @@ configuration = None
 RASPBERRY_TEMP = "/sys/class/thermal/thermal_zone0/temp"
 
 
-def get_cpu_temperature_sysfile(logger):
-    try:
-        with open(RASPBERRY_TEMP, "r") as f:
-            temp_str = f.read().strip()
-            temp_milli_celsius = int(temp_str)
-            return temp_milli_celsius / 1000.0
-    except FileNotFoundError:
-        logger.error(f"file not found: {RASPBERRY_TEMP}")
-        return None
-    except Exception as e:
-        logger.error(f"can't read temperature: {e}")
-        return None
+# def get_cpu_temperature_sysfile(logger):
+#     try:
+#         with open(RASPBERRY_TEMP, "r") as f:
+#             temp_str = f.read().strip()
+#             temp_milli_celsius = int(temp_str)
+#             return temp_milli_celsius / 1000.0
+#     except FileNotFoundError:
+#         logger.error(f"file not found: {RASPBERRY_TEMP}")
+#         return None
+#     except Exception as e:
+#         logger.error(f"can't read temperature: {e}")
+#         return None
 
 
 if __name__ == "__main__":
